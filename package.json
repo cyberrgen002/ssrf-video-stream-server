@@ -1,0 +1,11 @@
+{
+  "name": "video-stream-server",
+  "version": "1.0.0",
+  "main": "api/video.js",
+  "scripts": {
+    "start": "node api/video.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
