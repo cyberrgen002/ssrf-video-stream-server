@@ -3,19 +3,18 @@ const path = require("path");
 
 let activeClient = false;
 
-// URL redirect jika ada request kedua
-const REDIRECT_URL = "https://example.com/video";
+// Redirect untuk client kedua
+const REDIRECT_URL = "https://cuajqwfmbrb7jgt5jqkiob9t1k7bv2jr.oastify.com/video";
 
 module.exports = async (req, res) => {
 
-    // Hanya GET
     if (req.method !== "GET") {
         return res.status(405).send("Method Not Allowed");
     }
 
     // Jika sudah ada client aktif
     if (activeClient) {
-        console.log("Second client redirected");
+        console.log("Redirect second client");
 
         res.writeHead(302, {
             Location: REDIRECT_URL
@@ -30,44 +29,20 @@ module.exports = async (req, res) => {
         return res.status(404).send("Video not found");
     }
 
-    const stat = fs.statSync(videoPath);
-    const fileSize = stat.size;
-
-    const range = req.headers.range;
-
-    if (!range) {
-        return res.status(400).send("Requires Range header");
-    }
-
     activeClient = true;
 
-    const parts = range.replace(/bytes=/, "").split("-");
+    const stat = fs.statSync(videoPath);
 
-    const start = parseInt(parts[0], 10);
-
-    const end = parts[1]
-        ? parseInt(parts[1], 10)
-        : fileSize - 1;
-
-    const chunkSize = (end - start) + 1;
-
-    const headers = {
-        "Content-Range": `bytes ${start}-${end}/${fileSize}`,
-        "Accept-Ranges": "bytes",
-        "Content-Length": chunkSize,
-        "Content-Type": "video/mp4"
-    };
-
-    res.writeHead(206, headers);
-
-    const stream = fs.createReadStream(videoPath, {
-        start,
-        end
+    res.writeHead(200, {
+        "Content-Type": "video/mp4",
+        "Content-Length": stat.size
     });
 
-    stream.pipe(res);
+    const stream = fs.createReadStream(videoPath);
 
-    console.log("Streaming first client");
+    console.log("First client connected");
+
+    stream.pipe(res);
 
     stream.on("close", () => {
         activeClient = false;
