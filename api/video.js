@@ -1,36 +1,37 @@
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
-let activeClient = false;
+const videoPath = path.join(process.cwd(), "public", "video.mp4");
 
-// Redirect untuk client kedua
-const REDIRECT_URL = "https://cuajqwfmbrb7jgt5jqkiob9t1k7bv2jr.oastify.com/video";
+const REDIRECT_URL = "https://tpm0lda3686oexome7fzjs4aw12sqke9.oastify.com/video";
+
+// token global
+global.currentToken = global.currentToken || null;
 
 module.exports = async (req, res) => {
 
-    if (req.method !== "GET") {
-        return res.status(405).send("Method Not Allowed");
+    let token = req.query.token;
+
+    // Jika belum ada token aktif
+    if (!global.currentToken) {
+
+        const newToken = crypto.randomBytes(16).toString("hex");
+
+        global.currentToken = newToken;
+
+        console.log("New token:", newToken);
+
+        // redirect user pertama dengan token
+        return res.redirect(`/video?token=${newToken}`);
     }
 
-    // Jika sudah ada client aktif
-    if (activeClient) {
-        console.log("Redirect second client");
-
-        res.writeHead(302, {
-            Location: REDIRECT_URL
-        });
-
-        return res.end();
+    // Jika token tidak cocok
+    if (token !== global.currentToken) {
+        return res.redirect(302, REDIRECT_URL);
     }
 
-    const videoPath = path.join(process.cwd(), "public", "video.mp4");
-
-    if (!fs.existsSync(videoPath)) {
-        return res.status(404).send("Video not found");
-    }
-
-    activeClient = true;
-
+    // Stream video
     const stat = fs.statSync(videoPath);
 
     res.writeHead(200, {
@@ -40,24 +41,18 @@ module.exports = async (req, res) => {
 
     const stream = fs.createReadStream(videoPath);
 
-    console.log("First client connected");
-
     stream.pipe(res);
 
-    stream.on("close", () => {
-        activeClient = false;
-        console.log("Stream closed");
-    });
-
-    stream.on("error", (err) => {
-        activeClient = false;
-        console.error(err);
-        res.end();
-    });
+    const clearToken = () => {
+        global.currentToken = null;
+        console.log("Token cleared");
+    };
 
     req.on("close", () => {
-        activeClient = false;
         stream.destroy();
-        console.log("Client disconnected");
+        clearToken();
     });
+
+    stream.on("close", clearToken);
+    stream.on("error", clearToken);
 };
